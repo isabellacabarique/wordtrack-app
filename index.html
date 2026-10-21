@@ -1390,7 +1390,7 @@ function renderVocab(){
     const pc = w.practice_count || 0;
     return `
     <div class="word-row" style="${w.hidden ? 'opacity:.55;' : ''}" onclick="openWordPopup('${w.en.replace(/'/g,"\\'")}')">
-      <div><div class="en">${w.en} <button class="speak-btn small" onclick="event.stopPropagation(); speakWord('${w.en.replace(/'/g,"\\'")}', '${w.language||'en'}')">🔊</button></div><div class="es">${w.es}</div></div>
+      <div><div class="en">${w.en} <button class="speak-btn small" onclick="event.stopPropagation(); speakWord('${w.en.replace(/'/g,"\\'")}', '${w.language||'en'}')">🔊</button></div><div class="es">${w.es}</div>${w.word_type ? `<div style="margin-top:6px;"><span class="wp-type">${catLabel(w.word_type)}</span></div>` : ''}</div>
       <div style="text-align:right;">
         <span class="pill ${w.status}">${statusLabel(w.status)}</span>
         ${w.hidden ? `<div style="margin-top:4px;"><span class="pill hidden-pill">${t('label_hidden')}</span></div>` : ''}
