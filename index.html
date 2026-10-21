@@ -200,6 +200,13 @@
     font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.03em;
     background:var(--blue-tint); color:var(--blue-dark); padding:3px 9px; border-radius:20px;
   }
+  .cat-chips{ display:flex; gap:8px; overflow-x:auto; padding:2px 0 12px; margin-bottom:2px; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+  .cat-chips::-webkit-scrollbar{ display:none; }
+  .cat-chip{
+    flex:0 0 auto; border:1px solid var(--border); background:var(--card); color:var(--muted);
+    font-family:inherit; font-size:13px; font-weight:600; padding:7px 13px; border-radius:20px; cursor:pointer; white-space:nowrap;
+  }
+  .cat-chip.active{ background:var(--blue); border-color:var(--blue); color:#fff; }
   .wp-audio-row{ margin-top:6px; }
   .wp-phonetic{ font-size:14px; color:var(--muted); font-style:italic; margin-top:2px; }
 
@@ -445,6 +452,7 @@
         <span class="search-icon">🔍</span>
         <input type="text" id="vocab-search" oninput="renderVocab()" placeholder="Buscar palabra..." data-i18n-ph="ph_search_vocab">
       </div>
+      <div id="cat-chips" class="cat-chips" style="display:none;"></div>
       <p class="note" style="margin:-4px 0 14px;" data-i18n="note_practice_recommendation">Recomendación: practica cada palabra mínimo 15 veces. Luego, la verás con menos frecuencia.</p>
       <button class="btn secondary small" id="refresh-old-words-btn" style="display:none; margin-bottom:12px;" onclick="refreshOldWords()" data-i18n="btn_refresh_old_words">Actualizar palabras anteriores</button>
       <div class="card" id="vocab-list">
@@ -662,7 +670,7 @@ const I18N = {
     note_not_english: 'Esto no parece ser una palabra o expresión válida en el idioma que estás aprendiendo.',
     note_invalid_word: 'No reconocemos esta palabra. Revisa cómo la escribiste (el spelling) e inténtalo de nuevo.',
     section_my_vocab: 'Mi vocabulario', empty_no_saved: 'Aún no hay palabras guardadas.',
-    ph_search_vocab: 'Buscar palabra...', empty_no_search_results: 'No se encontró ninguna palabra con ese texto.',
+    cat_all: 'Todas', ph_search_vocab: 'Buscar palabra...', empty_no_search_results: 'No se encontró ninguna palabra con ese texto.',
     note_practice_recommendation: 'Recomendación: practica cada palabra mínimo 15 veces. Luego, la verás con menos frecuencia.',
     btn_refresh_old_words: '🔄 Actualizar palabras anteriores', refreshing_words: 'Actualizando…',
     link_reset_language: 'Cambiar de idioma', reset_lang_title: 'Cambiar de idioma',
@@ -753,7 +761,7 @@ const I18N = {
     note_not_english: "This doesn't look like a valid word or expression in the language you're learning.",
     note_invalid_word: "We don't recognize this word. Check your spelling and try again.",
     section_my_vocab: 'My vocabulary', empty_no_saved: 'No words saved yet.',
-    ph_search_vocab: 'Search for a word...', empty_no_search_results: 'No word found matching that text.',
+    cat_all: 'All', ph_search_vocab: 'Search for a word...', empty_no_search_results: 'No word found matching that text.',
     note_practice_recommendation: 'Recommendation: practice each word at least 15 times. After that, you\'ll see it less often.',
     btn_refresh_old_words: '🔄 Update older words', refreshing_words: 'Updating…',
     link_reset_language: 'Change language', reset_lang_title: 'Change language',
@@ -1129,7 +1137,7 @@ async function lookupWord(raw){
     lastLookup = { word: raw, es: data.es || '', examples: data.examples || [], type: data.type || '', phonetic: data.phonetic || '', language: data.language || '' };
     document.getElementById('translation-text').textContent = data.es || t('no_translation');
     document.getElementById('examples-list').innerHTML = renderExamplesHtml(data.examples, true);
-    if(data.type){ typeEl.textContent = data.type; typeEl.style.display = 'inline-block'; }
+    if(data.type){ typeEl.textContent = catLabel(data.type); typeEl.style.display = 'inline-block'; }
     if(data.phonetic){ phoneticEl.textContent = data.phonetic; phoneticEl.style.display = 'block'; }
     note.style.display = 'none';
   }catch(e){
@@ -1300,7 +1308,57 @@ function renderInicio(){
 }
 
 /* ---------- Mi vocabulario ---------- */
+/* Categorías de palabra: la IA devuelve el tipo en español (verbo, phrasal verb,
+   expresión...). Aquí se agrupan en categorías fijas para mostrarlas y filtrar. */
+const CAT_LABELS = {
+  es: { sustantivo:['Sustantivo','Sustantivos'], verbo:['Verbo','Verbos'], phrasal:['Phrasal verb','Phrasal verbs'],
+        adjetivo:['Adjetivo','Adjetivos'], adverbio:['Adverbio','Adverbios'], expresion:['Expresión','Expresiones'],
+        preposicion:['Preposición','Preposiciones'], pronombre:['Pronombre','Pronombres'], conjuncion:['Conjunción','Conjunciones'],
+        interjeccion:['Interjección','Interjecciones'], otro:['Otro','Otras'], none:['Sin categoría','Sin categoría'] },
+  en: { sustantivo:['Noun','Nouns'], verbo:['Verb','Verbs'], phrasal:['Phrasal verb','Phrasal verbs'],
+        adjetivo:['Adjective','Adjectives'], adverbio:['Adverb','Adverbs'], expresion:['Expression','Expressions'],
+        preposicion:['Preposition','Prepositions'], pronombre:['Pronoun','Pronouns'], conjuncion:['Conjunction','Conjunctions'],
+        interjeccion:['Interjection','Interjections'], otro:['Other','Other'], none:['No category','No category'] }
+};
+function catKey(raw){
+  const s = (raw||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').trim();
+  if(!s) return 'none';
+  if(s.includes('phrasal')) return 'phrasal';
+  if(s.startsWith('sustant') || s.startsWith('noun') || s.startsWith('nombre')) return 'sustantivo';
+  if(s.startsWith('verbo') || s === 'verb') return 'verbo';
+  if(s.startsWith('adjet')) return 'adjetivo';
+  if(s.startsWith('adverb')) return 'adverbio';
+  if(s.startsWith('expres') || s.includes('idiom') || s.includes('locuc')) return 'expresion';
+  if(s.startsWith('preposic')) return 'preposicion';
+  if(s.startsWith('pronom')) return 'pronombre';
+  if(s.startsWith('conjun')) return 'conjuncion';
+  if(s.startsWith('interj')) return 'interjeccion';
+  return 'otro';
+}
+function catLabel(raw, plural){
+  const L = CAT_LABELS[currentLang] || CAT_LABELS.es;
+  return (L[catKey(raw)] || L.otro)[plural ? 1 : 0];
+}
+let vocabCat = 'all';
+function setVocabCat(k){ vocabCat = k; renderVocab(); }
+function renderCatChips(){
+  const bar = document.getElementById('cat-chips');
+  if(!bar) return;
+  const counts = {};
+  words.forEach(w => { const k = catKey(w.word_type); counts[k] = (counts[k]||0)+1; });
+  const keys = Object.keys(counts);
+  if(vocabCat !== 'all' && !counts[vocabCat]) vocabCat = 'all';
+  if(words.length === 0 || keys.length < 2){ bar.style.display = 'none'; return; }
+  const L = CAT_LABELS[currentLang] || CAT_LABELS.es;
+  const order = Object.keys(L);
+  keys.sort((a,b)=> order.indexOf(a) - order.indexOf(b));
+  const chip = (k, label) => `<button class="cat-chip${vocabCat===k?' active':''}" onclick="setVocabCat('${k}')">${label}</button>`;
+  bar.innerHTML = chip('all', t('cat_all') + ` (${words.length})`) + keys.map(k => chip(k, `${L[k][1]} (${counts[k]})`)).join('');
+  bar.style.display = 'flex';
+}
+
 function renderVocab(){
+  renderCatChips();
   const el = document.getElementById('vocab-list');
   const searchInput = document.getElementById('vocab-search');
   const refreshBtn = document.getElementById('refresh-old-words-btn');
@@ -1316,9 +1374,10 @@ function renderVocab(){
     return;
   }
   const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
-  const filtered = query
+  let filtered = query
     ? words.filter(w => w.en.toLowerCase().includes(query) || (w.es||'').toLowerCase().includes(query))
     : words;
+  if(vocabCat !== 'all') filtered = filtered.filter(w => catKey(w.word_type) === vocabCat);
   if(filtered.length === 0){
     el.innerHTML = `<div class="empty-hint">${t('empty_no_search_results')}</div>`;
     return;
@@ -1495,7 +1554,7 @@ async function openWordPopup(text, context){
     wpCurrentLang = already.language || wpCurrentLang;
     document.getElementById('wp-translation').textContent = already.es || '';
     examplesEl.innerHTML = renderExamplesHtml(already.examples, false);
-    if(already.word_type){ typeEl.textContent = already.word_type; typeEl.style.display = 'inline-block'; }
+    if(already.word_type){ typeEl.textContent = catLabel(already.word_type); typeEl.style.display = 'inline-block'; }
     if(already.phonetic){ phoneticEl.textContent = already.phonetic; phoneticEl.style.display = 'block'; }
     saveBtn.textContent = t('already_saved');
     saveBtn.disabled = true;
@@ -1518,7 +1577,7 @@ async function openWordPopup(text, context){
     wpCurrentLang = data.language || wpCurrentLang;
     document.getElementById('wp-translation').textContent = data.es || t('no_translation');
     examplesEl.innerHTML = renderExamplesHtml(data.examples, false);
-    if(data.type){ typeEl.textContent = data.type; typeEl.style.display = 'inline-block'; }
+    if(data.type){ typeEl.textContent = catLabel(data.type); typeEl.style.display = 'inline-block'; }
     if(data.phonetic){ phoneticEl.textContent = data.phonetic; phoneticEl.style.display = 'block'; }
     saveBtn.textContent = t('btn_save_vocab');
     saveBtn.disabled = false;
