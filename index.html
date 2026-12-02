@@ -287,6 +287,38 @@
 </head>
 <body>
 
+<!-- ===================== CLAVE DE ACCESO (solo la primera vez en cada dispositivo) ===================== -->
+<div id="access-gate" style="display:none; position:fixed; inset:0; z-index:99999; background:var(--bg); align-items:center; justify-content:center; padding:24px;">
+  <div style="width:100%; max-width:360px; text-align:center;">
+    <img class="brand-wordmark" src="wordmark.png?v=3" alt="Lexi" style="height:64px; width:auto; margin:0 auto 18px;">
+    <p style="color:var(--muted); font-size:15px; margin:0 0 16px;">Ingresa la clave de acceso</p>
+    <input type="password" id="access-input" placeholder="Clave" autocomplete="off" style="width:100%; text-align:center;" onkeydown="if(event.key==='Enter') checkAccess()">
+    <p id="access-error" style="color:#c0392b; font-size:13px; margin:8px 0 0; display:none;">Clave incorrecta</p>
+    <button class="btn" style="margin-top:14px; width:100%;" onclick="checkAccess()">Entrar</button>
+  </div>
+</div>
+<script>
+(function(){
+  var ok = false;
+  try{ ok = localStorage.getItem('lexi_access') === 'ok'; }catch(e){}
+  if(!ok){
+    var g = document.getElementById('access-gate');
+    g.style.display = 'flex';
+  }
+})();
+async function checkAccess(){
+  var v = document.getElementById('access-input').value.trim();
+  var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v));
+  var hex = Array.from(new Uint8Array(buf)).map(function(b){ return b.toString(16).padStart(2,'0'); }).join('');
+  if(hex === 'd86fc9de10acf740a6d8bf4fe311b8eaffe7bdb5213587b9961d8f331b8278b7'){
+    try{ localStorage.setItem('lexi_access','ok'); }catch(e){}
+    document.getElementById('access-gate').style.display = 'none';
+  }else{
+    document.getElementById('access-error').style.display = 'block';
+  }
+}
+</script>
+
 <!-- ===================== PANTALLA DE AUTENTICACIÓN (simulada) ===================== -->
 <div id="auth-screen">
   <div class="auth-logo">
