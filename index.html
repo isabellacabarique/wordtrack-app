@@ -278,6 +278,9 @@
     font-family:inherit; font-weight:600; font-size:14px; color:var(--muted); cursor:pointer;
   }
   .auth-tabs button.active{ border-color:var(--blue); color:var(--blue-dark); background:var(--blue-tint); }
+  .pw-wrap{ position:relative; }
+  .pw-wrap input{ padding-right:44px; }
+  .pw-eye{ position:absolute; right:2px; top:50%; transform:translateY(-50%); background:none; border:none; padding:8px; cursor:pointer; color:var(--muted); line-height:0; }
   .auth-form{ display:none; }
   .auth-form.active{ display:block; }
   .auth-error{ color:#c23a3a; font-size:13px; margin:10px 0 0; min-height:16px; }
@@ -311,6 +314,15 @@
     g.style.display = 'flex';
   }
 })();
+function togglePw(inputId, btn){
+  var i = document.getElementById(inputId);
+  var show = i.type === 'password';
+  i.type = show ? 'text' : 'password';
+  btn.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña');
+  btn.querySelector('svg').innerHTML = show
+    ? '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>'
+    : '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+}
 function toggleAccessEye(){
   var i = document.getElementById('access-input');
   var show = i.type === 'password';
@@ -352,7 +364,7 @@ async function checkAccess(){
     </div>
     <div class="field-group">
       <label class="field-label" data-i18n="label_password">Contraseña</label>
-      <input type="password" id="login-password" placeholder="••••••••">
+      <div class="pw-wrap"><input type="password" id="login-password" placeholder="••••••••"><button type="button" class="pw-eye" aria-label="Mostrar contraseña" onclick="togglePw('login-password', this)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
     </div>
     <button class="btn" onclick="doLogin()" data-i18n="btn_login">Entrar</button>
     <div class="auth-error" id="login-error"></div>
@@ -378,7 +390,7 @@ async function checkAccess(){
       </div>
       <div class="field-group">
         <label class="field-label" data-i18n="label_new_password">Nueva contraseña</label>
-        <input type="password" id="reset-new-password" placeholder="Mínimo 6 caracteres" data-i18n-ph="ph_password_min">
+        <div class="pw-wrap"><input type="password" id="reset-new-password" placeholder="Mínimo 6 caracteres" data-i18n-ph="ph_password_min"><button type="button" class="pw-eye" aria-label="Mostrar contraseña" onclick="togglePw('reset-new-password', this)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
       </div>
       <button class="btn" id="reset-confirm-btn" onclick="confirmReset()" data-i18n="btn_change_password">Cambiar contraseña</button>
     </div>
@@ -399,7 +411,7 @@ async function checkAccess(){
     </div>
     <div class="field-group">
       <label class="field-label" data-i18n="label_password">Contraseña</label>
-      <input type="password" id="signup-password" placeholder="Mínimo 6 caracteres" data-i18n-ph="ph_password_min">
+      <div class="pw-wrap"><input type="password" id="signup-password" placeholder="Mínimo 6 caracteres" data-i18n-ph="ph_password_min"><button type="button" class="pw-eye" aria-label="Mostrar contraseña" onclick="togglePw('signup-password', this)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
     </div>
     <button class="btn" onclick="doSignup()" data-i18n="tab_signup">Crear cuenta</button>
     <div class="auth-error" id="signup-error"></div>
