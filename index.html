@@ -356,6 +356,36 @@ async function checkAccess(){
     </div>
     <button class="btn" onclick="doLogin()" data-i18n="btn_login">Entrar</button>
     <div class="auth-error" id="login-error"></div>
+    <div style="text-align:center; margin-top:12px;">
+      <button type="button" onclick="showReset()" style="background:none; border:none; color:var(--blue-dark); font-family:inherit; font-size:14px; font-weight:600; cursor:pointer; padding:4px;" data-i18n="link_forgot">¿Olvidaste tu contraseña?</button>
+    </div>
+  </div>
+
+  <div class="card auth-form" id="form-reset">
+    <div id="reset-step1">
+      <p class="note" style="margin:0 0 12px;" data-i18n="reset_intro">Escribe tu correo y te enviaremos un código para crear una nueva contraseña.</p>
+      <div class="field-group">
+        <label class="field-label" data-i18n="label_email">Correo</label>
+        <input type="email" id="reset-email" placeholder="tucorreo@ejemplo.com" data-i18n-ph="ph_email">
+      </div>
+      <button class="btn" id="reset-send-btn" onclick="sendResetCode()" data-i18n="btn_send_code">Enviar código</button>
+    </div>
+    <div id="reset-step2" style="display:none;">
+      <p class="note" style="margin:0 0 12px;" data-i18n="reset_sent">Te enviamos un código por correo. Escríbelo aquí y elige tu nueva contraseña.</p>
+      <div class="field-group">
+        <label class="field-label" data-i18n="label_code">Código</label>
+        <input type="text" id="reset-code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456" style="text-align:center; letter-spacing:4px;">
+      </div>
+      <div class="field-group">
+        <label class="field-label" data-i18n="label_new_password">Nueva contraseña</label>
+        <input type="password" id="reset-new-password" placeholder="Mínimo 6 caracteres" data-i18n-ph="ph_password_min">
+      </div>
+      <button class="btn" id="reset-confirm-btn" onclick="confirmReset()" data-i18n="btn_change_password">Cambiar contraseña</button>
+    </div>
+    <div class="auth-error" id="reset-error"></div>
+    <div style="text-align:center; margin-top:12px;">
+      <button type="button" onclick="switchAuthTab('login')" style="background:none; border:none; color:var(--muted); font-family:inherit; font-size:14px; cursor:pointer; padding:4px;" data-i18n="link_back_login">Volver a iniciar sesión</button>
+    </div>
   </div>
 
   <div class="card auth-form" id="form-signup">
@@ -773,6 +803,10 @@ const I18N = {
     btn_more_examples: 'Ver más ejemplos',
     err_translate: 'No se pudo traducir esta vez.', saving: 'Guardando…', err_save: 'No se pudo guardar', saved_check: '✓ Guardada',
     auth_sub: 'Guarda tu vocabulario y practica cuando quieras',
+    link_forgot: '¿Olvidaste tu contraseña?', reset_intro: 'Escribe tu correo y te enviaremos un código para crear una nueva contraseña.',
+    btn_send_code: 'Enviar código', reset_sent: 'Te enviamos un código por correo. Escríbelo aquí y elige tu nueva contraseña.',
+    label_code: 'Código', label_new_password: 'Nueva contraseña', btn_change_password: 'Cambiar contraseña', link_back_login: 'Volver a iniciar sesión',
+    err_reset_send: 'No se pudo enviar el código. Revisa tu correo e intenta de nuevo en unos minutos.', err_reset_code: 'El código es incorrecto o ya venció. Pide uno nuevo.',
     tab_login: 'Iniciar sesión', tab_signup: 'Crear cuenta',
     label_email: 'Correo', ph_email: 'tucorreo@ejemplo.com', label_password: 'Contraseña', btn_login: 'Entrar',
     label_name: 'Nombre', ph_name: 'Tu nombre', ph_password_min: 'Mínimo 6 caracteres',
@@ -864,6 +898,10 @@ const I18N = {
     btn_more_examples: 'Show more examples',
     err_translate: "Couldn't translate this time.", saving: 'Saving…', err_save: "Couldn't save", saved_check: '✓ Saved',
     auth_sub: 'Save your vocabulary and practice whenever you want',
+    link_forgot: 'Forgot your password?', reset_intro: "Enter your email and we'll send you a code to create a new password.",
+    btn_send_code: 'Send code', reset_sent: 'We sent a code to your email. Enter it here and choose a new password.',
+    label_code: 'Code', label_new_password: 'New password', btn_change_password: 'Change password', link_back_login: 'Back to log in',
+    err_reset_send: "Couldn't send the code. Check your email and try again in a few minutes.", err_reset_code: 'The code is wrong or has expired. Request a new one.',
     tab_login: 'Log in', tab_signup: 'Sign up',
     label_email: 'Email', ph_email: 'youremail@example.com', label_password: 'Password', btn_login: 'Log in',
     label_name: 'Name', ph_name: 'Your name', ph_password_min: 'At least 6 characters',
@@ -1008,6 +1046,54 @@ function switchAuthTab(which){
   document.getElementById('tab-signup').classList.toggle('active', which==='signup');
   document.getElementById('form-login').classList.toggle('active', which==='login');
   document.getElementById('form-signup').classList.toggle('active', which==='signup');
+  document.getElementById('form-reset').classList.remove('active');
+}
+
+/* ---------- Recuperar contraseña con código por correo ---------- */
+function showReset(){
+  document.getElementById('tab-login').classList.remove('active');
+  document.getElementById('tab-signup').classList.remove('active');
+  document.getElementById('form-login').classList.remove('active');
+  document.getElementById('form-signup').classList.remove('active');
+  document.getElementById('form-reset').classList.add('active');
+  document.getElementById('reset-step1').style.display = 'block';
+  document.getElementById('reset-step2').style.display = 'none';
+  document.getElementById('reset-error').textContent = '';
+  document.getElementById('reset-email').value = document.getElementById('login-email').value.trim();
+}
+
+async function sendResetCode(){
+  const email = document.getElementById('reset-email').value.trim().toLowerCase();
+  const errEl = document.getElementById('reset-error');
+  const btn = document.getElementById('reset-send-btn');
+  errEl.style.color = ''; errEl.textContent = '';
+  if(!email){ errEl.textContent = t('err_fill_all'); return; }
+  btn.disabled = true;
+  const { error } = await sb.auth.resetPasswordForEmail(email);
+  btn.disabled = false;
+  if(error){ errEl.textContent = t('err_reset_send'); return; }
+  document.getElementById('reset-step1').style.display = 'none';
+  document.getElementById('reset-step2').style.display = 'block';
+}
+
+async function confirmReset(){
+  const email = document.getElementById('reset-email').value.trim().toLowerCase();
+  const code = document.getElementById('reset-code').value.trim();
+  const pw = document.getElementById('reset-new-password').value;
+  const errEl = document.getElementById('reset-error');
+  const btn = document.getElementById('reset-confirm-btn');
+  errEl.style.color = ''; errEl.textContent = '';
+  if(!code || !pw){ errEl.textContent = t('err_fill_all'); return; }
+  if(pw.length < 6){ errEl.textContent = t('err_pw_short'); return; }
+  btn.disabled = true;
+  const { error: vErr } = await sb.auth.verifyOtp({ email, token: code, type: 'recovery' });
+  if(vErr){ btn.disabled = false; errEl.textContent = t('err_reset_code'); return; }
+  const { error: uErr } = await sb.auth.updateUser({ password: pw });
+  btn.disabled = false;
+  if(uErr){ errEl.textContent = uErr.message; return; }
+  document.getElementById('reset-code').value = '';
+  document.getElementById('reset-new-password').value = '';
+  await afterLogin();
 }
 
 /* ---------- Autenticación real con Supabase ---------- */
